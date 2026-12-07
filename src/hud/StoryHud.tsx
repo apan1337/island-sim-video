@@ -110,23 +110,27 @@ export const CheckInPanel: React.FC<{ t: number }> = ({ t }) => {
   const a = window01(t, first.t0 + 0.2, last.t1 + 0.6, 0.5, 0.5), p = cur.panel;
   const rows: [string, keyof typeof p.ten][] = [['People', 'pop'], ['Towns', 'towns'], ['Lifespan', 'life']];
   const shown = rows.filter(([, k]) => p.ten[k] || p.hundred[k]);
+  // compact table in the bottom-left corner: on the map shots that corner is open sea
+  const cols = shown.map(([label]) => label);
   return (
     <AbsoluteFill style={{ opacity: a }}>
-      <Glass style={{ position: 'absolute', left: 2.6 * u, top: 17.5 * u, padding: `${1.2 * u}px ${1.8 * u}px`, width: 38 * u, transform: `translateX(${(1 - ease(a)) * -2 * u}px)` }}>
-        <div style={{ textAlign: 'center', fontSize: 1.1 * u, letterSpacing: '0.45em', color: GOLD }}>CHECK-IN</div>
-        <div style={{ textAlign: 'center', fontFamily: SERIF, fontSize: 3.2 * u, fontWeight: 'bold', marginBottom: 0.8 * u }}>Year {fmt(p.year)}</div>
-        <div style={{ display: 'flex', fontSize: 1.2 * u, letterSpacing: '0.2em', fontWeight: 700, marginBottom: 0.6 * u }}>
-          <span style={{ width: 10 * u }} />
-          {(['ten', 'hundred'] as Side[]).map(s => <span key={s} style={{ flex: 1, textAlign: 'right', color: sideColor(s), whiteSpace: 'nowrap', fontSize: 1 * u }}>{SIDE_INFO[s].name.toUpperCase()}</span>)}
+      <Glass style={{ position: 'absolute', left: 2.6 * u, bottom: 2.6 * u, padding: `${0.9 * u}px ${1.3 * u}px`, width: 29 * u,
+        transform: `translateY(${(1 - ease(a)) * 1.5 * u}px)` }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', marginBottom: 0.5 * u }}>
+          <span style={{ fontSize: 0.9 * u, letterSpacing: '0.4em', color: GOLD }}>CHECK-IN</span>
+          <span style={{ marginLeft: 'auto', fontFamily: SERIF, fontSize: 2.2 * u, fontWeight: 'bold' }}>Year {fmt(p.year)}</span>
         </div>
-        {shown.map(([label, k], i) => {
-          const ra = clamp01((t - first.t0 - 0.5 - i * 0.35) / 0.4);
-          return <div key={k} style={{ display: 'flex', alignItems: 'baseline', borderTop: '1px solid rgba(255,255,255,0.12)', padding: `${0.6 * u}px 0`, opacity: ra }}>
-            <span style={{ width: 10 * u, fontSize: 1.3 * u, opacity: 0.8 }}>{label}</span>
-            {(['ten', 'hundred'] as Side[]).map(s => <span key={s} style={{ flex: 1, textAlign: 'right', fontFamily: SERIF, fontSize: 2.3 * u, fontVariantNumeric: 'tabular-nums' }}>{p[s][k] ?? '·'}</span>)}
+        <div style={{ display: 'flex', fontSize: 0.75 * u, letterSpacing: '0.2em', opacity: 0.7, paddingBottom: 0.3 * u }}>
+          <span style={{ flex: 1 }} />{cols.map(c => <span key={c} style={{ width: 6.6 * u, textAlign: 'right' }}>{c.toUpperCase()}</span>)}
+        </div>
+        {(['ten', 'hundred'] as Side[]).map((sd, i) => {
+          const ra = clamp01((t - first.t0 - 0.4 - i * 0.5) / 0.4);
+          return <div key={sd} style={{ display: 'flex', alignItems: 'baseline', borderTop: '1px solid rgba(255,255,255,0.12)', padding: `${0.35 * u}px 0`, opacity: ra }}>
+            <span style={{ flex: 1, fontSize: 1.1 * u, fontWeight: 700, color: sideColor(sd), whiteSpace: 'nowrap' }}>{SIDE_INFO[sd].name}</span>
+            {shown.map(([, k]) => <span key={k} style={{ width: 6.6 * u, textAlign: 'right', fontFamily: SERIF, fontSize: 1.75 * u, fontVariantNumeric: 'tabular-nums' }}>{p[sd][k] ?? '·'}</span>)}
           </div>;
         })}
-        {p.note && <div style={{ textAlign: 'center', marginTop: 0.8 * u, fontSize: 1.3 * u, color: GOLD, opacity: clamp01((t - first.t0 - 2) / 0.5) }}>{p.note}</div>}
+        {p.note && <div style={{ marginTop: 0.5 * u, fontSize: 1.1 * u, color: GOLD, opacity: clamp01((t - first.t0 - 2) / 0.5) }}>{p.note}</div>}
       </Glass>
     </AbsoluteFill>
   );

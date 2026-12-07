@@ -1,13 +1,10 @@
 import React from 'react';
 import { Composition } from 'remotion';
-import { Episode } from './Episode';
-import episode from './episode.json';
-import type { Episode as EpisodeData } from './world/data';
+import { Episode, type EpisodeProps } from './Episode';
+import { DURATION_FRAMES, FPS } from './story/timeline';
 
-const ep = episode as unknown as EpisodeData;
-
-// One <Composition> per video. Size, length and frame rate come from episode.json.
+// One <Composition> per video. Length comes from the storyboard timing.
 export const RemotionRoot: React.FC = () => (
-  <Composition id="Episode" component={Episode} defaultProps={{ ep }}
-    durationInFrames={Math.round(ep.duration * ep.fps)} fps={ep.fps} width={ep.width} height={ep.height} />
+  <Composition id="Episode" component={Episode} defaultProps={{} as EpisodeProps}
+    durationInFrames={DURATION_FRAMES} fps={FPS} width={1280} height={720} />
 );

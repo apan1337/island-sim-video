@@ -1,10 +1,11 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { continueRender, delayRender, useCurrentFrame, useVideoConfig } from 'remotion';
 import { createWorld, type World } from './world/World';
-import type { Episode } from './world/data';
+import { labelsAt, shotAt, yearAt } from './story/timeline';
+import { mapLabelsAlpha } from './hud/Screens';
 
 // Hosts the imperative three.js world on a canvas and redraws it whenever Remotion's frame changes.
-export const WorldCanvas: React.FC<{ ep: Episode }> = ({ ep }) => {
+export const WorldCanvas: React.FC = () => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
   const frame = useCurrentFrame();
@@ -13,14 +14,15 @@ export const WorldCanvas: React.FC<{ ep: Episode }> = ({ ep }) => {
   const released = useRef(false);
 
   useLayoutEffect(() => {
-    world.current = createWorld(canvas.current!, ep, width, height);
+    world.current = createWorld(canvas.current!, width, height);
     return () => { world.current?.dispose(); world.current = null; };
-  }, [ep, width, height]);
+  }, [width, height]);
 
   useLayoutEffect(() => {
-    world.current?.renderAt(frame / fps); // synchronous draw, so the frame is ready before Remotion captures it
+    const t = frame / fps;
+    world.current?.render({ t, year: yearAt(t), shot: shotAt(t), labels: labelsAt(t), mapLabels: mapLabelsAlpha(t) });
     if (!released.current) { released.current = true; continueRender(handle); }
-  }, [frame, fps, ep, width, height, handle]);
+  }, [frame, fps, width, height, handle]);
 
   return <canvas ref={canvas} width={width} height={height} style={{ position: 'absolute', inset: 0, width, height }} />;
 };

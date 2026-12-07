@@ -11,7 +11,7 @@ import { renderMedia, selectComposition } from '@remotion/renderer';
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const dir = path.join(root, 'out/chunks'); fs.mkdirSync(dir, { recursive: true });
 const CHUNK = 3000;
-const browserExecutable = process.env.REMOTION_BROWSER || undefined;
+const browserExecutable = process.env.REMOTION_BROWSER || undefined; // also needed for "join" (it reads the composition length)
 const chromiumOptions = { gl: process.env.REMOTION_GL || 'swiftshader' };
 const serveUrl = await bundle({ entryPoint: path.join(root, 'src/index.ts') });
 const props = process.env.EPISODE_PROPS ? JSON.parse(fs.readFileSync(process.env.EPISODE_PROPS, 'utf8')) : {};

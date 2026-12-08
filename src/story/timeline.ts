@@ -1,4 +1,5 @@
 // Turns the storyboard into absolute times (seconds) and answers "what is on screen at time t".
+import voiceover from './voiceover.json';
 import { SECTIONS, TIMELAPSE_SECONDS, type Beat, type Section, type Shot } from './storyboard';
 
 export const FPS = 30;
@@ -11,15 +12,34 @@ export interface TimedSection extends Section { t0: number; t1: number; si: numb
 const secs = (at: string) => { const [m, s] = at.split(':').map(Number); return m * 60 + s; };
 const words = (s: string) => s.trim().split(/\s+/).length;
 
-export const TIMED: TimedSection[] = SECTIONS.map((s, si) => {
-  const t0 = secs(s.at);
-  const w = s.beats.map(b => words(b.say) + BEAT_PAUSE_WORDS);
-  const total = w.reduce((a, b) => a + b, 0);
-  const t1 = si + 1 < SECTIONS.length ? secs(SECTIONS[si + 1].at) : t0 + total / WORDS_PER_SECOND + 1.5;
-  let acc = t0;
-  const timed = s.beats.map((b, bi) => { const d = (t1 - t0) * w[bi] / total; const tb = { ...b, t0: acc, t1: acc + d, si, bi }; acc += d; return tb; });
-  return { ...s, t0, t1, si, timed };
-});
+// With a recorded voiceover (src/story/voiceover.json, from scripts/align-voiceover.mjs) every section
+// lasts as long as its clip and every beat starts where it is spoken. Without one, sections start at
+// the script's timestamps and beats share the time by word count.
+export const VO_LEAD = 0.5;   // silence before a section's clip
+const VO_TAIL = 1.3;          // and after it
+const VO = (voiceover as { sections: { file: string; dur: number; beats: number[] }[] }).sections;
+const useVO = VO.length === SECTIONS.length && VO.every((v, i) => v.beats.length === SECTIONS[i].beats.length);
+
+export const TIMED: TimedSection[] = [];
+{ let cursor = 0;
+  SECTIONS.forEach((s, si) => {
+    let t0: number, t1: number, starts: number[];
+    if (useVO) {
+      const v = VO[si];
+      t0 = cursor; t1 = t0 + VO_LEAD + v.dur + VO_TAIL;
+      starts = v.beats.map((b, bi) => bi === 0 ? t0 : t0 + VO_LEAD + b);
+    } else {
+      t0 = secs(s.at);
+      const w = s.beats.map(b => words(b.say) + BEAT_PAUSE_WORDS);
+      const total = w.reduce((a, b) => a + b, 0);
+      t1 = si + 1 < SECTIONS.length ? secs(SECTIONS[si + 1].at) : t0 + total / WORDS_PER_SECOND + 1.5;
+      starts = []; let acc = t0; w.forEach(x => { starts.push(acc); acc += (t1 - t0) * x / total; });
+    }
+    const timed = s.beats.map((b, bi) => ({ ...b, t0: starts[bi], t1: bi + 1 < starts.length ? starts[bi + 1] : t1, si, bi }));
+    TIMED.push({ ...s, t0, t1, si, timed });
+    cursor = t1;
+  }); }
+export const VOICEOVER = useVO ? TIMED.map((s, i) => ({ file: VO[i].file, t: s.t0 + VO_LEAD })) : [];
 
 // "front" shots alternate between the northern and southern border so wars are seen from both sides.
 { let n = 0; for (const s of TIMED) for (const b of s.timed) if (b.shot === 'front') b.shot = (n++ % 2 === 0 ? 'north' : 'south') as Shot; }

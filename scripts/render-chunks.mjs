@@ -1,6 +1,6 @@
 // Render the episode in resumable chunks, then join them.
 //   node scripts/render-chunks.mjs 0 2      -> render chunks 0..2 (skips chunks already done)
-//   node scripts/render-chunks.mjs join     -> join all chunks into out/episode.mp4
+//   node scripts/render-chunks.mjs join     -> join all chunks, add the soundtrack -> out/episode.mp4
 // Set REMOTION_BROWSER to a Chrome/Chromium headless shell if Remotion can't download its own.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,9 +22,15 @@ const file = i => path.join(dir, `chunk-${String(i).padStart(2, '0')}.mp4`);
 if (process.argv[2] === 'join') {
   const missing = [...Array(n).keys()].filter(i => !fs.existsSync(file(i)));
   if (missing.length) { console.error('missing chunks:', missing.join(', ')); process.exit(1); }
+  // Chunks are silent; the soundtrack is mixed once for the whole episode (scripts/soundtrack.mjs), so there
+  // are no gaps or clicks at chunk boundaries, then loudness-normalised to YouTube's -14 LUFS and muxed in.
+  const audio = path.join(root, 'out/soundtrack.wav');
+  execFileSync('node', [path.join(root, 'scripts/soundtrack.mjs')], { stdio: 'inherit' });
   fs.writeFileSync(path.join(dir, 'list.txt'), [...Array(n).keys()].map(i => `file '${file(i)}'`).join('\n'));
-  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-c', 'copy', '-movflags', '+faststart', path.join(root, 'out/episode.mp4')], { stdio: 'inherit' });
-  console.log('joined', n, 'chunks -> out/episode.mp4');
+  execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', path.join(dir, 'list.txt'), '-i', audio,
+    '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000',
+    '-shortest', '-movflags', '+faststart', path.join(root, 'out/episode.mp4')], { stdio: 'inherit' });
+  console.log('joined', n, 'chunks + soundtrack -> out/episode.mp4');
   process.exit(0);
 }
 const from = Number(process.argv[2] ?? 0), to = Math.min(n - 1, Number(process.argv[3] ?? n - 1));
@@ -32,7 +38,7 @@ console.log(`${comp.durationInFrames} frames, ${n} chunks; rendering ${from}..${
 for (let i = from; i <= to; i++) {
   if (fs.existsSync(file(i))) { console.log('chunk', i, 'already done'); continue; }
   const a = i * CHUNK, b = Math.min(comp.durationInFrames - 1, a + CHUNK - 1), t0 = Date.now();
-  await renderMedia({ composition: comp, serveUrl, codec: 'h264', outputLocation: file(i) + '.partial.mp4', frameRange: [a, b], inputProps: props,
+  await renderMedia({ composition: comp, serveUrl, codec: 'h264', muted: true, outputLocation: file(i) + '.partial.mp4', frameRange: [a, b], inputProps: props,
     browserExecutable, chromiumOptions, concurrency: Number(process.env.CONCURRENCY || 4), imageFormat: 'jpeg', jpegQuality: 92, crf: 18,
     timeoutInMilliseconds: 120000,
     onProgress: ({ renderedFrames }) => { if (renderedFrames % 500 === 0 && renderedFrames) console.log(`  chunk ${i}: ${renderedFrames}/${b - a + 1}`); } });

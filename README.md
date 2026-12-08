@@ -11,7 +11,7 @@ npm install
 npm run studio                      # live preview with a timeline
 npm run render                      # out/episode.mp4 in one go
 node scripts/render-chunks.mjs      # or: resumable chunks...
-node scripts/render-chunks.mjs join # ...joined into out/episode.mp4
+node scripts/render-chunks.mjs join # ...joined, with the soundtrack, into out/episode.mp4
 node scripts/stills.mjs 3 195 470   # stills at these seconds, in out/stills/
 node --experimental-strip-types scripts/check-storyboard.mjs   # narration matches script.md
 ```
@@ -35,15 +35,23 @@ can't download its own).
 | `src/hud/` | Year counter, live stats, tech tracker, event cards, check-in panels, title/rules/ledger/verdict/100-runs screens |
 | `src/Episode.tsx` | Puts the layers together and adds narration and music |
 
-## Timing and the voiceover
+## Voiceover and music
 
-Without a recording, each section starts at the timestamp in `script.md` and its beats share the
-section's time by word count. To use a real voiceover:
+The narration is in `public/vo/NN.mp3`, one clip per section, made with ElevenLabs (voice "Adam -
+Narration, Storytelling, Business", model eleven_v4) from the text in `voiceover/NN.txt`. The music is
+`public/music.mp3`, a 3-minute ElevenLabs Music track, looped with crossfades into `public/music-bed.mp3`.
 
-1. Put the audio in `public/`, e.g. `public/narration.mp3` and `public/music.mp3`.
-2. Pass them as props: `{ "narration": "narration.mp3", "music": "music.mp3", "musicVolume": 0.22 }`
-   (studio: props panel; render: `--props=props.json`; chunks: `EPISODE_PROPS=props.json`).
-3. Update the section timestamps in `script.md` and `storyboard.ts` to match the recording.
+Each section lasts as long as its clip, and each beat (camera move, card, panel, ledger row) starts on its
+first spoken word. The word times come from transcripts of the clips (`voiceover/words/NN.json`, ElevenLabs
+Scribe); `scripts/align-voiceover.mjs` turns them into `src/story/voiceover.json`, which `timeline.ts` reads.
+
+To re-record a section: replace `public/vo/NN.mp3` (and its words file, or delete it to fall back to
+pause detection), then run `node --experimental-strip-types scripts/align-voiceover.mjs`. Without
+`voiceover.json`, sections fall back to the timestamps in `script.md`.
+
+In the studio and `npm run render`, Remotion plays the clips and the music itself. The chunked render
+makes silent chunks; `join` mixes the soundtrack with ffmpeg (`scripts/soundtrack.mjs`, same timing and
+levels), normalises it to -14 LUFS and muxes it in.
 
 ## What is interpolated
 
